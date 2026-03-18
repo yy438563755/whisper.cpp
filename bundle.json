@@ -1,0 +1,35 @@
+{
+  "name": "@ohos/whisper_cpp",
+  "description": "High-performance inference of OpenAI's Whisper automatic speech recognition model",
+  "version": "1.8.3",
+  "license": "MIT",
+  "publishAs": "code-segment",
+  "segment": {
+    "destPath": "third_party/whisper.cpp"
+  },
+  "dirs": {},
+  "scripts": {},
+  "component": {
+    "name": "whisper_cpp",
+    "subsystem": "thirdparty",
+    "syscap": [],
+    "features": [],
+    "adapted_system_type": [
+      "small"
+    ],
+    "rom": "2048KB",
+    "ram": "4096KB",
+    "deps": {
+      "components": [],
+      "third_party": []
+    },
+    "build": {
+      "sub_component": [
+        "//third_party/whisper.cpp:whisper_cpp"
+      ],
+      "inner_kits": [],
+      "test": []
+    }
+  }
+}
+

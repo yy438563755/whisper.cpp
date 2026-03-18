@@ -1,0 +1,194 @@
+# Copyright (c) 2024 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/lite/config/component/lite_component.gni")
+
+config("whisper_public_config") {
+  include_dirs = [
+    "//third_party/whisper.cpp/include",
+    "//third_party/whisper.cpp/ggml/include",
+    "//third_party/whisper.cpp/ggml/src",
+  ]
+  defines = [
+    "GGML_USE_CPU",
+    "_GNU_SOURCE",
+    "WHISPER_VERSION=\"1.8.3\"",
+    "GGML_VERSION=\"0.9.7\"",
+    "GGML_COMMIT=\"unknown\"",
+  ]
+}
+
+config("ggml_cpu_config") {
+  include_dirs = [
+    "//third_party/whisper.cpp/ggml/src/ggml-cpu",
+  ]
+}
+
+config("whisper_examples_config") {
+  include_dirs = [
+    "//third_party/whisper.cpp/examples",
+  ]
+}
+
+config("whisper_private_config") {
+  cflags = [
+    "-Wno-unused-parameter",
+    "-Wno-unused-variable",
+    "-Wno-sign-compare",
+    "-Wno-missing-field-initializers",
+    "-Wno-deprecated-declarations",
+    "-Wno-unused-function",
+    "-fPIC",
+    "-fno-stack-protector",
+    "-pthread",
+  ]
+  cflags_c = [
+    "-std=c11",
+    "-fPIC",
+    "-fno-stack-protector",
+  ]
+  cflags_cc = [
+    "-std=c++17",
+    "-Wno-class-memaccess",
+    "-fPIC",
+    "-fno-stack-protector",
+  ]
+}
+
+# GGML base (C sources)
+source_set("ggml_base_c") {
+  sources = [
+    "ggml/src/ggml.c",
+    "ggml/src/ggml-alloc.c",
+    "ggml/src/ggml-quants.c",
+  ]
+  public_configs = [ ":whisper_public_config" ]
+  configs += [ ":whisper_private_config" ]
+}
+
+# GGML base (C++ sources)
+source_set("ggml_base_cpp") {
+  sources = [
+    "ggml/src/ggml-backend.cpp",
+    "ggml/src/ggml-backend-reg.cpp",
+    "ggml/src/ggml-backend-dl.cpp",
+    "ggml/src/ggml-threading.cpp",
+    "ggml/src/ggml-opt.cpp",
+    "ggml/src/gguf.cpp",
+  ]
+  public_configs = [ ":whisper_public_config" ]
+  configs += [ ":whisper_private_config" ]
+}
+
+# GGML CPU backend (C sources)
+source_set("ggml_cpu_c") {
+  sources = [
+    "ggml/src/ggml-cpu/ggml-cpu.c",
+    "ggml/src/ggml-cpu/quants.c",
+    "ggml/src/ggml-cpu/arch/arm/quants.c",
+  ]
+  public_configs = [ ":whisper_public_config" ]
+  configs += [
+    ":whisper_private_config",
+    ":ggml_cpu_config",
+  ]
+}
+
+# GGML CPU backend (C++ sources)
+source_set("ggml_cpu_cpp") {
+  sources = [
+    "ggml/src/ggml-cpu/ggml-cpu.cpp",
+    "ggml/src/ggml-cpu/ops.cpp",
+    "ggml/src/ggml-cpu/vec.cpp",
+    "ggml/src/ggml-cpu/unary-ops.cpp",
+    "ggml/src/ggml-cpu/binary-ops.cpp",
+    "ggml/src/ggml-cpu/traits.cpp",
+    "ggml/src/ggml-cpu/repack.cpp",
+    "ggml/src/ggml-cpu/arch/arm/cpu-feats.cpp",
+    "ggml/src/ggml-cpu/arch/arm/repack.cpp",
+  ]
+  public_configs = [ ":whisper_public_config" ]
+  configs += [
+    ":whisper_private_config",
+    ":ggml_cpu_config",
+  ]
+}
+
+# GGML static library
+static_library("ggml") {
+  deps = [
+    ":ggml_base_c",
+    ":ggml_base_cpp",
+    ":ggml_cpu_c",
+    ":ggml_cpu_cpp",
+  ]
+  public_configs = [ ":whisper_public_config" ]
+}
+
+# Whisper static library
+static_library("whisper") {
+  sources = [ "src/whisper.cpp" ]
+  public_configs = [ ":whisper_public_config" ]
+  configs += [ ":whisper_private_config" ]
+  deps = [ ":ggml" ]
+}
+
+# Common library for examples
+static_library("whisper_common") {
+  sources = [
+    "examples/common.cpp",
+    "examples/common-whisper.cpp",
+    "examples/grammar-parser.cpp",
+  ]
+  public_configs = [
+    ":whisper_public_config",
+    ":whisper_examples_config",
+  ]
+  configs += [ ":whisper_private_config" ]
+  deps = [ ":whisper" ]
+}
+
+# Whisper CLI executable
+executable("whisper_cli") {
+  sources = [ "examples/cli/cli.cpp" ]
+  public_configs = [ ":whisper_examples_config" ]
+  configs += [ ":whisper_private_config" ]
+  deps = [ ":whisper_common" ]
+  ldflags = [
+    "-lm",
+    "-lpthread",
+  ]
+}
+
+copy("model") {
+  sources = [
+    "./models/ggml-tiny-q5_1.bin",
+    #"./models/ggml-tiny.bin",
+    "./samples/jfk.wav",
+    #"./samples/output.wav",
+    "./samples/test1.wav",
+  ]
+  outputs = [ "$root_out_dir/etc/{{source_file_part}}" ]
+}
+
+# Component group
+lite_component("whisper_cpp") {
+  features = [
+    ":ggml",
+    ":whisper",
+    ":whisper_common",
+    ":whisper_cli",
+    ":model",
+  ]
+}
+
