@@ -25,6 +25,8 @@ config("whisper_public_config") {
     "WHISPER_VERSION=\"1.8.3\"",
     "GGML_VERSION=\"0.9.7\"",
     "GGML_COMMIT=\"unknown\"",
+    "GGML_USE_DOTPROD",
+    "GGML_USE_FP16_VECTOR_ARITHMETIC",
   ]
 }
 
@@ -51,6 +53,11 @@ config("whisper_private_config") {
     "-fPIC",
     "-fno-stack-protector",
     "-pthread",
+    "-march=armv8.2-a+dotprod+fp16",
+    "-mtune=cortex-a55",
+    "-O3",
+    "-fno-finite-math-only",
+    "-funroll-loops",
   ]
   cflags_c = [
     "-std=c11",
